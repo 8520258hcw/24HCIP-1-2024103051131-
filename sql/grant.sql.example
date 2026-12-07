@@ -1,0 +1,4 @@
+-- 以 root 执行，创建最小权限应用账号（请把口令改成自己的强口令）
+CREATE USER IF NOT EXISTS 'chatroom'@'127.0.0.1' IDENTIFIED BY 'change_me';
+GRANT SELECT, INSERT, UPDATE ON `chatroom`.* TO 'chatroom'@'127.0.0.1';
+FLUSH PRIVILEGES;

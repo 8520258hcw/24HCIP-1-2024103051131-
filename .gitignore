@@ -1,0 +1,25 @@
+# Python environments
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+
+# Secrets & local config
+.env
+
+# Logs & runtime data
+*.log
+*.rdb
+dump.rdb
+*.aof
+.pytest_cache/
+
+# Exported data (never commit)
+exports/
+data/*.csv
+data/*.json
+data/*.sql
+
+# OS
+.DS_Store
+Thumbs.db
