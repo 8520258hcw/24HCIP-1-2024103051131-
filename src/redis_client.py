@@ -41,6 +41,7 @@ class RedisStore:
             socket_connect_timeout=2,
             socket_timeout=2,
             health_check_interval=30,
+            protocol=2,  # Redis 5.0 不支持 RESP3，显式使用 RESP2 避免降级警告
         )
 
     @property

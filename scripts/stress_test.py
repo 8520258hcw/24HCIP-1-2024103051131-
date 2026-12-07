@@ -22,7 +22,7 @@ def attempt():
     s = requests.Session()
     try:
         r = s.post(
-            BASE + "/login", data={"nickname": NICK},
+            BASE + "/", data={"nickname": NICK},
             allow_redirects=False, timeout=5,
         )
         with lock:

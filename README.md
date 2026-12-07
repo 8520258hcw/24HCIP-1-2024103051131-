@@ -19,22 +19,34 @@
 
 ## 4. 运行步骤
 
+**本机环境已安装完成**（MySQL 8.0.40 + Redis 5.0.14.1，`.env` 已配置，建表脚本已执行）。详见 [docs/installation.md](docs/installation.md)。
+
+当前已启动的服务：
+- MySQL：`127.0.0.1:3306`
+- Redis：`127.0.0.1:6379`（AOF 持久化已开启）
+- Flask：`http://127.0.0.1:5000`
+
+如需重新启动：
+
 ```bash
-# 1. 准备 MySQL 8.0 与 Redis 5.0+，执行建表脚本
-mysql -u root -p < sql/schema.sql
+# 1. 启动 MySQL（后台）
+C:/Users/Administrator/tools/mysql-8.0.40-winx64/bin/mysqld.exe \
+  --basedir=C:/Users/Administrator/tools/mysql-8.0.40-winx64 \
+  --datadir=C:/Users/Administrator/tools/mysql-8.0.40-winx64/data \
+  --port=3306 --bind-address=127.0.0.1 --console
 
-# 2. 配置
-cp .env.example .env      # 填入本机 MySQL / Redis 口令与 SECRET_KEY
+# 2. 启动 Redis（后台）
+cd C:/Users/Administrator/tools/redis-5.0.14.1
+redis-server.exe redis.windows.conf --port 6379 --bind 127.0.0.1 --appendonly yes
 
-# 3. 虚拟环境
-python -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-
-# 4. 启动（归档线程与在线清理线程随应用启动）
-python -m src.app
+# 3. 启动应用（归档线程与在线清理线程随应用启动）
+cd chatroom && python -m src.app
 # 浏览器打开 http://127.0.0.1:5000
+# 健康检查 curl http://127.0.0.1:5000/health
 ```
+
+新机器部署时才需要：`mysql -u root -p < sql/schema.sql`、`cp .env.example .env`、`pip install -r requirements.txt`。
+
 
 ## 5. Trae 使用说明
 

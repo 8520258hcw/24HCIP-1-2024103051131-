@@ -23,7 +23,7 @@ def p95(values):
 def main():
     nick = "bench_" + uuid.uuid4().hex[:8]
     s = requests.Session()
-    s.post(BASE + "/login", data={"nickname": nick}, timeout=5)
+    s.post(BASE + "/", data={"nickname": nick}, timeout=5)
 
     latencies = []
     keys = []
