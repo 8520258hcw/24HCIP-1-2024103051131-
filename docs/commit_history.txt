@@ -1,3 +1,10 @@
+c234e94 docs: 修正教程Part5小节编号重复
+91a7beb docs: 新增Trae安装打开全指南并将Part5-9改写为零基础大白话版
+0e4ddc7 docs: 补充MySQL客户端误粘Windows命令报错的排查
+37ee7bc docs: 补充pip安装from versions none报错的排查方案
+5e955fe docs: 重写为零基础超详细教程（含命令行操作与软件路径）
+fbca1d8 docs: 添加从零到一手把手教程（12阶段+踩坑速查）
+01bc58e docs: 更新提交历史（含一键脚本）
 3cff249 feat: 添加一键启动/停止服务脚本与桌面快捷方式
 29571e6 docs: 更新提交历史（含实训报告）
 8d6d0c3 docs: 添加项目一实训报告（六部分结构）
