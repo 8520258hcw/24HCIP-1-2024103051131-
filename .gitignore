@@ -23,3 +23,6 @@ data/*.sql
 # OS
 .DS_Store
 Thumbs.db
+
+# 提交历史为本地验收素材，由 git log 生成，不入仓库
+docs/commit_history.txt
