@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}实时聊天{% endblock %}
+{% block content %}
+<div class="layout">
+  <section class="card main">
+    <h2>最近消息</h2>
+    <div class="messages">
+      {% for m in messages %}
+        <div class="msg">
+          <div class="meta"><strong>{{ m.nickname }}</strong><time>{{ m.sent_at }}</time></div>
+          <div class="body">{{ m.content }}</div>
+        </div>
+      {% else %}
+        <p class="muted">还没有消息，快来发第一条吧。</p>
+      {% endfor %}
+    </div>
+    <form method="post" action="{{ url_for('web.chat') }}" class="send">
+      <label for="content">发送消息（不超过 {{ max_len }} 字）</label>
+      <textarea id="content" name="content" maxlength="{{ max_len }}" rows="3" required></textarea>
+      <button type="submit">发送</button>
+    </form>
+  </section>
+  <aside class="card side">
+    <h2>在线用户（{{ online|length }}）</h2>
+    <ul class="online">
+      {% for nick in online %}<li>{{ nick }}</li>{% else %}<li class="muted">暂无</li>{% endfor %}
+    </ul>
+    <p class="muted">10 分钟无活动自动视为离线。</p>
+  </aside>
+</div>
+{% endblock %}

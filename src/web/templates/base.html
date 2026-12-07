@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}聊天室{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>内部聊天室</h1>
+      <nav>
+        <a href="{{ url_for('web.chat') }}">实时聊天</a>
+        <a href="{{ url_for('web.history') }}">历史消息</a>
+        {% if nickname %}<span class="nick">在线：{{ nickname }}</span>{% endif %}
+        <a href="{{ url_for('web.logout') }}">退出</a>
+      </nav>
+    </header>
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}
+        <div class="flashes">
+          {% for message in messages %}<div class="flash">{{ message }}</div>{% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+    {% if degraded %}<div class="flash warn">当前为降级模式：持久层不可用，消息暂未写入 MySQL。</div>{% endif %}
+    <main>{% block content %}{% endblock %}</main>
+  </div>
+</body>
+</html>

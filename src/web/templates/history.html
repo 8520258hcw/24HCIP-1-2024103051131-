@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}历史消息{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>历史消息（来自 MySQL 冷区）</h2>
+  <p class="muted">每页 20 条，按时间倒序；缓存只保留最近 200 条，更早消息只能在此查询。</p>
+  {% for m in messages %}
+    <div class="msg">
+      <div class="meta"><strong>{{ m.nickname }}</strong><time>{{ m.sent_at }}</time></div>
+      <div class="body">{{ m.content }}</div>
+    </div>
+  {% else %}
+    <p class="muted">这一页没有消息。</p>
+  {% endfor %}
+  <div class="pager">
+    {% if cursor %}
+      <a class="button" href="{{ url_for('web.history', cursor=cursor) }}">更早的 20 条 ←</a>
+    {% else %}
+      <span class="muted">已经到最早一页，没有更多历史消息了。</span>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

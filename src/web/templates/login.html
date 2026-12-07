@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}登录 - 内部聊天室{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>输入昵称进入</h2>
+  <p class="muted">1 至 32 位字符；同一昵称只能被一人占用。</p>
+  <form method="post" action="{{ url_for('web.login') }}">
+    <label for="nickname">昵称</label>
+    <input id="nickname" name="nickname" maxlength="32" value="{{ nickname }}" required autofocus>
+    <button type="submit">进入聊天室</button>
+  </form>
+</section>
+{% endblock %}
