@@ -51,6 +51,20 @@ redis-server.exe redis.windows.conf --port 6379 --bind 127.0.0.1 --appendonly ye
 3. `cd chatroom && python -m src.app` → http://127.0.0.1:5000
 4. 健康检查：`curl http://127.0.0.1:5000/health` 应返回 `{"mysql":true,"redis":true}`
 
+## 一键脚本（推荐）
+
+已提供三种方式管理三个服务，脚本会自动检测端口、跳过已运行的服务，避免重复启动：
+
+| 方式 | 操作 |
+|---|---|
+| 桌面快捷方式 | 双击「聊天室-一键启动」/「聊天室-一键停止」 |
+| 项目根目录 bat | 双击 `一键启动聊天室.bat` / `一键停止聊天室.bat` |
+| 命令行 | `python scripts/start_all.py`（启动）、`--stop`（停止）、`--status`（状态） |
+
+- 启动顺序固定为 MySQL → Redis → Flask，各服务日志写入 `chatroom/logs/`。
+- 停止顺序为 Flask → Redis → MySQL，按端口精确查找 PID，不会误杀其他进程。
+- 说明：若在有进程管控的开发工具终端内运行脚本，工具可能在命令结束时清理其启动的子进程；此时请改用桌面双击方式（由 Windows 资源管理器启动，服务可长期驻留）。
+
 ## 真实双库验收结果（2026-12-07）
 
 | 项目 | 结果 |

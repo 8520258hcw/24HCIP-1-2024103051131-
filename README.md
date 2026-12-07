@@ -26,7 +26,15 @@
 - Redis：`127.0.0.1:6379`（AOF 持久化已开启）
 - Flask：`http://127.0.0.1:5000`
 
-如需重新启动：
+**一键启动（推荐）**：双击桌面「聊天室-一键启动」，或运行：
+
+```bash
+python scripts/start_all.py          # 启动全部（已运行的自动跳过）
+python scripts/start_all.py --stop   # 停止全部
+python scripts/start_all.py --status # 查看状态
+```
+
+如需手动逐个启动：
 
 ```bash
 # 1. 启动 MySQL（后台）
