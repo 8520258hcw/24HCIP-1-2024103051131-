@@ -1,3 +1,4 @@
+cbb2306 docs: 添加GitHub交付4.2完整操作指南与提交历史
 c234e94 docs: 修正教程Part5小节编号重复
 91a7beb docs: 新增Trae安装打开全指南并将Part5-9改写为零基础大白话版
 0e4ddc7 docs: 补充MySQL客户端误粘Windows命令报错的排查
