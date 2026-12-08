@@ -1,150 +1,119 @@
-# 项目二：用 MongoDB 开发员工信息管理系统
+# 项目三：类知乎问答网站（CQRS + 物化视图）
 
-> 整周实训 · NoSQL 数据库课程设计 · 24 课时
->
-> 数据存储组合：**MongoDB 4.0（派生读库与文档档案）+ MySQL 8.0（权威主数据与事务）**
->
-> 架构：**多语言持久化（Polyglot Persistence）+ 权威库 / 派生库纵向分工 + Outbox 事件驱动最终一致**
+> 计算机学院 2026-2027-1 《NoSQL 数据库课程设计》整周实训
+> 数据存储组合：MongoDB 8.0（查询侧读模型与物化视图） + MySQL 8.0（命令侧权威写模型）
 
-## 一、项目简介
+## 一、架构概述
 
-人力资源部门的员工信息系统，管理员工主档（工号、姓名、部门、薪资、入职时间、在职状态）、弹性档案（技能、项目经历、证书）、薪资流水与审计日志。系统写入走 MySQL 权威库，查询走 MongoDB 派生库，两侧通过事务性发件箱（Outbox）+ 独立 Worker 实现最终一致。
+采用 **CQRS（命令查询职责分离） + 物化视图（Materialized View）**：
 
-- **MySQL 权威库**：负责写入、事务、约束与薪资流水；不承担列表与报表查询。
-- **MongoDB 派生库**：负责宽表快照、聚合报表、审计日志与弹性档案；不作为权威数据源，页面只读。
-- **Outbox**：业务表与事件表在同一个 MySQL 本地事务写入，业务成功则事件必达；Worker 幂等投影，不反向写权威库。
+- **命令侧（写）**：提问、回答、投票、取消投票全部走 MySQL 规范化表结构，用唯一索引实现"一人一票"、事务保证"计数与流水同事务"。
+- **查询侧（读）**：首页列表、热度排序、关键词检索、详情只读 MongoDB 宽文档一次命中。
+- **连接方式**：MySQL 事件表（Outbox） + 后台投影器，单向投影到 MongoDB，允许秒级延迟。
+- 与项目二的区别：项目二是不同职责的数据分居两库（纵向分工），本项目是**同一实体的两种形态分居两库（横向分离）**。
+
+```
+             命令侧 (写)                          查询侧 (读)
+用户 ──> Flask 命令接口 ──> MySQL 权威库         用户 ──> Flask 查询接口 ──> MongoDB 读模型
+                          │  (用户/问题/回答/          │                      (问题宽文档/
+                          │   投票/事件表)             │                       标签统计/断点)
+                          └── 同一事务写事件表 ──┐    │
+                                                ↓    │
+                                          投影器（后台线程）── 覆盖写入宽文档
+                                          幂等 + 断点续投
+                                                │
+                                          一键重建脚本（从 MySQL 全量重算读模型）
+```
 
 ## 二、目录结构
 
 ```
-employee-hr-system/
-├── config.py                # 连接串与同步参数（改这里一处）
-├── requirements.txt         # pymysql / pymongo
+project3_zhihu/
+├── app.py                  Flask Web 入口（含后台投影器线程）
+├── config.py               连接配置与业务常量、热度分公式
 ├── sql/
-│   ├── 01_mysql_schema.sql  # MySQL 四张表 + 约束 + 初始部门
-│   └── 02_mongo_indexes.js  # MongoDB 四个集合 + 索引（含 TTL）
+│   ├── schema.sql          MySQL 5 张表 + 约束（可直接执行）
+│   └── mongo_indexes.js    MongoDB 3 个集合 + 索引
 ├── src/
-│   ├── common/db.py         # 连接管理 + MySQL 事务上下文
-│   ├── common/errors.py     # 领域异常
-│   ├── command/service.py   # 命令侧：校验/取号/增删改/流水/Outbox（同事务）
-│   ├── query/service.py     # 查询侧：列表/详情/报表（只读 MongoDB）
-│   ├── sync/projector.py    # 幂等投影 + 部门统计物化 + 一键重建
-│   ├── sync/worker.py       # Outbox Worker：防重/防丢/防乱序/重试/延迟统计
-│   └── reconcile/checker.py # 两库对账：缺档/薪资/状态/版本差异
-├── scripts/
-│   ├── seed.py              # 造数（默认 1 万条）
-│   └── cli.py               # 命令行演示入口
-├── tests/                   # 并发/索引/延迟/对账/报表耗时测试
-├── tools/mongo_cn/          # MongoDB 中文数据浏览页（只读，答辩演示用）
-│   ├── server.py            # 标准库 HTTP 服务 + 中文数据 API
-│   ├── index.html           # 全中文界面：集合导航/搜索/报表/对账
-│   ├── start.bat            # 一键启动（http://127.0.0.1:8765）
-│   └── preview/             # 三个视图的实际渲染截图
-├── docs/
-│   ├── ARCHITECTURE.md      # 架构图、七条数据流向、表与集合、同步与对账策略
-│   ├── TEST_REPORT.md       # 测试结果填入模板
-│   └── SUBMISSION_GUIDE.md  # 提交操作指南（GitHub 推送 + Trae 过程证据）
-└── reports/                 # 测试输出（.gitignore 已排除）
+│   ├── db.py               数据库连接与事务管理
+│   ├── command.py          命令侧：提问/回答/投票/取消
+│   ├── query.py            查询侧：首页/详情/检索/展开回答
+│   ├── projector.py        投影器：事件消费 + 宽文档构建
+│   └── rebuild.py          一键重建 + 对账校验
+├── templates/              Web 页面
+├── static/style.css
+├── tests/
+│   ├── test_full.py        完整验收测试（F1-F8, N1, N4）
+│   └── benchmark.py        性能基准（N2, N3）
+└── docs/
+    ├── 架构与数据架构说明.md
+    └── 详细操作步骤.md       ← 新手逐步操作指南（强烈建议先看这个）
 ```
 
-## 三、环境准备
+> **第一次上手？** 请先看 `docs/详细操作步骤.md`，包含从第 0 步环境确认到第 7 步报告撰写的完整逐步说明。
 
-| 软件 | 版本 | 说明 |
-|---|---|---|
-| MySQL | 8.0+ | 已在本机确认可用（8.0.44） |
-| MongoDB | 4.0+ | 已在本机安装 8.0.4（`E:/mongodb`），以单节点副本集 `rs0` 运行 |
-| Python | 3.8+ | 本仓库用 3.13 实测通过 |
-| Git | 任意 | 仓库版本管理 |
+## 三、快速启动
 
-本机 MongoDB 服务端位于 `E:/mongodb/bin/mongod.exe`，数据目录 `E:/mongodb/data/rs0`。
-重启命令（Windows，无 `--fork`，需另开一个终端窗口常驻）：
+### 1. 配置数据库口令
+复制 `.env.example` 为 `.env`，填入本机 MySQL 口令（`.env` 已被忽略，不会提交）：
 ```bash
-E:/mongodb/bin/mongod.exe --dbpath E:/mongodb/data/rs0 --replSet rs0 --bind_ip 127.0.0.1 --port 27017
+copy .env.example .env
+# 编辑 .env，把 MYSQL_PASSWORD 改成你的实际口令
 ```
-副本集已初始化（PRIMARY），无需再次 `rs.initiate`。若换机器请按 `config.py` 调整 `MONGO_URI`。
+程序启动时自动读取 `.env`，源码中不含任何明文口令。
 
-## 四、快速开始
+### 2. 前置条件
+- MySQL 8.0 运行中（端口 3306，账号口令见 `.env`）
+- MongoDB 8.0 副本集 rs0 运行中（端口 27017，先运行 `DevTools\start-mongodb.bat`）
+- Python 依赖已安装（flask、pymysql、pymongo）
 
+### 3. 初始化数据库
 ```bash
-# 1. 安装依赖
-pip install -r requirements.txt
-# 国内网络建议指定镜像：pip install -i https://mirrors.aliyun.com/pypi/simple/ -r requirements.txt
+# MySQL 建表（把 -p 后面的占位符换成你的口令，或直接粘贴 .env 中的值）
+"C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe" -u root -p<你的口令> < sql/schema.sql
 
-# 2. 建库建表（MySQL）—— Windows 下务必带 --default-character-set=utf8mb4，否则中文乱码
-mysql -u root -p --default-character-set=utf8mb4 < sql/01_mysql_schema.sql
-
-# 3. 建集合与索引（MongoDB）
-mongosh "mongodb://127.0.0.1:27017/hr_readmodel" --file sql/02_mongo_indexes.js
-
-# 4. 造数（1 万条，用于性能验收）
-python scripts/seed.py 10000
-
-# 5. 启动 Outbox Worker（终端 A，常驻）
-python -c "from src.sync.worker import run_forever; run_forever()"
-
-# 6. 命令行演示（终端 B）
-python scripts/cli.py list --page 1
-python scripts/cli.py create --name 张三 --dept 1 --salary 12000 --hire 2024-01-01
-python scripts/cli.py report
-python scripts/cli.py reconcile
+# MongoDB 索引
+mongosh "mongodb://127.0.0.1:27017/?replicaSet=rs0" --file sql/mongo_indexes.js
 ```
 
-> 修改连接信息：只改 `config.py` 一处；MySQL 密码默认 `123456`，按本机实际调整。
+### 3. 启动网站
+```bash
+python app.py
+```
+浏览器打开 http://127.0.0.1:5000
 
-## 五、功能与验收对照
+### 4. 管理接口
+- `/admin/project` — 手动触发一次投影
+- `/admin/rebuild` — 一键重建读模型并返回对账结果
+- `/admin/reconcile` — 两库计数对账清单
 
-| 编号 | 功能 | 实现位置 |
-|---|---|---|
-| F1 | 员工列表（分页/部门/入职区间/工号排序） | `src/query/service.py::list_employees` |
-| F2 | 员工详情（主档 + 弹性档案） | `src/query/service.py::get_employee` |
-| F3 | 新增员工（白名单校验 + 工号并发唯一） | `src/command/service.py::create_employee` |
-| F4 | 修改员工（薪资流水 + 乐观锁） | `src/command/service.py::update_employee` |
-| F5 | 删除与恢复（软删除） | `src/command/service.py::delete/restore_employee` |
-| F6 | 部门统计（物化 + 实时聚合双路径） | `src/query/service.py::dept_report*` |
-| F7 | 两库对账（缺档/薪资/状态差异） | `src/reconcile/checker.py` |
+### 5. 运行测试
+```bash
+python tests/test_full.py     # 验收测试
+python tests/benchmark.py     # 性能基准
+```
 
-| 编号 | 非功能 | 测试脚本 |
-|---|---|---|
-| N1 | 工号并发唯一 | `tests/test_concurrency.py` |
-| N2 | 列表 P95 < 200ms（走索引） | `tests/test_index_plan.py` |
-| N3 | 同步延迟 P95 < 1s | `tests/test_sync_latency.py` |
-| N4 | 故障可恢复、对账为 0 | `tests/test_reconcile.py` |
+## 四、功能对照
 
-## 六、Trae 使用说明
+| 编号 | 需求 | 验收判据 | 实现位置 |
+|------|------|----------|----------|
+| F1 | 提问（≤80字、内容必填、标题不重复） | 重复标题被拒 | `command.ask_question` + 标题唯一索引 |
+| F2 | 回答计数同事务 | 回答前后计数一致 | `command.post_answer` |
+| F3 | 首页热度降序分页 + 总数 | 排序正确、总数准确 | `query.home_list`（$facet 一次查询） |
+| F4 | 详情 + 前5高票回答 | 字段完整 | `query.question_detail`（宽文档） |
+| F5 | 展开全部回答分页 | 每页20条不重不漏 | `query.all_answers`（回源 MySQL） |
+| F6 | 点赞/点踩/取消 | 并发10次仅1次成功 | `command.vote` + 联合唯一约束 |
+| F7 | 关键词检索按相关度 | 命中且排序合理 | `query.search`（textScore） |
+| F8 | 一键重建读模型 | 重建后计数一致 | `rebuild.rebuild_all` |
+| N1 | 并发投票正确性 | 只成功一次 | 联合唯一约束 + 事务 |
+| N2 | 首页 P95 < 100ms | 一次读模型查询 | $facet + 热度索引 |
+| N3 | 投影延迟 P95 < 1s | — | 200ms 轮询 + 批量投影 |
+| N4 | 重建差异为0 | 清单为空 | `rebuild.verify_consistency` |
 
-本项目按实训指导书「全程在 Trae 内完成」的要求组织，在 Trae（AI IDE）中的使用方式如下：
+## 五、关键设计说明
 
-### 6.1 环境准备
-1. 在 Trae 中打开项目根目录（`File → Open Folder`）。
-2. 用 Trae 内置终端创建并进入虚拟环境、安装依赖：
-   ```bash
-   python -m venv .venv
-   # Windows 激活：.venv\Scripts\activate
-   pip install -i https://mirrors.aliyun.com/pypi/simple/ -r requirements.txt
-   ```
-3. 连接信息集中在 `config.py`，口令从环境变量读取（见 `.env.example`），仓库中不出现真实口令。
-
-### 6.2 编码与 AI 协作
-- 所有源文件在 Trae 编辑器内编写；`src/` 按命令侧、查询侧、同步、对账分包。
-- 可使用 Trae 的 AI 对话、Builder 智能体与 CUE 补全辅助生成代码，但生成的代码须能本人解释——答辩会随机抽查。
-- 修改连接参数只改 `config.py` 一处，其余模块统一从此处读取。
-
-### 6.3 运行与调试
-- 启动服务、运行测试脚本、阅读报错并修复，全部在 Trae 内置终端完成。
-- 常用命令见第四节「快速开始」；把报错交给 AI 分析的过程建议截图留痕（D5 过程证据要求）。
-- 中文数据浏览页：双击 `tools/mongo_cn/start.bat`，访问 `http://127.0.0.1:8765`。
-
-### 6.4 版本管理
-- 用 Trae 左侧**源代码管理（Source Control）**面板完成暂存、提交与推送。
-- 提交信息带 `feat:` / `fix:` / `docs:` / `refactor:` 前缀，不少于 6 次有意义的提交。
-- 推送到 GitHub 使用 HTTPS + 个人访问令牌（PAT），GitHub 已不支持账号口令认证。
-- 完整提交步骤见 [`docs/SUBMISSION_GUIDE.md`](docs/SUBMISSION_GUIDE.md)。
-
-## 七、设计结论（答辩要点）
-
-1. **为什么不用跨库事务？** MySQL 与 MongoDB 无共享事务协调器，两阶段提交代价高且脆弱；拆成「MySQL 本地事务 + Outbox 事件 + 异步幂等投影」，以最终一致换取可用性与性能，事务边界只覆盖 MySQL（A1）。
-2. **为什么不做双向同步？** MongoDB 是派生库，允许从权威库全量重建；若反向写回会引入双主冲突与循环放大，破坏「权威库唯一数据源」原则。因此同步严格单向 MySQL → MongoDB（5.3-2）。
-3. **为什么派生库只读？** 所有写入经命令侧进入权威库，保证约束、事务与流水完整；页面直改派生库会绕过校验并造成不可重建的漂移（A3）。
-4. **幂等与顺序**：投影以工号为过滤条件 upsert，重复投递结果不变；单 Worker 按 event_id 升序消费保证同一员工事件有序；并行消费须按工号哈希分片。
-
-详细论证与七条数据流向见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)。
+- **为什么不在读模型上直接改数据？** 读模型是派生物，可由权威库重算；直接改会引入无法重建的派生值，导致重建后数据丢失与漂移。任何写操作必须走命令侧，读模型只由投影器写入（A1/A4）。
+- **为什么计数以权威库为准？** MySQL 事务保证计数与投票流水同时成功或同时失败；读模型计数是异步投影的副本，允许秒级延迟，漂移时可从权威库全量重建修复（A3/A5）。
+- **一人一票怎么保证？** `votes(target_type, target_id, user_id)` 联合唯一约束，并发下只有一条 INSERT 成功；改票在同一事务内先减旧计数再加新计数。
+- **投影幂等与断点续投**：以 question_id 作为宽文档 `_id` 覆盖写入；MongoDB `projection_checkpoint` 记录最后处理的事件号，重启后从断点继续。
+- **热度分**：`up*2 - down + answer_count*3 + 时效分`，由投影器统一计算写入，查询时不再现算，便于建索引。
